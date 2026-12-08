@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#172554">
+<title>Kannada Vision Translator</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f4f6fb}
+*{box-sizing:border-box}body{margin:0}header{background:#172554;color:white;padding:22px 18px 18px}
+h1{font-size:23px;margin:0 0 6px}header p{margin:0;color:#dbeafe;font-size:13px;line-height:1.45}
+main{max-width:760px;margin:auto;padding:16px;display:grid;gap:14px}
+.card{background:white;border:1px solid #e3e8f2;border-radius:18px;padding:15px;box-shadow:0 3px 14px #1725540a}
+h2{font-size:16px;margin:0 0 12px}.camera{width:100%;aspect-ratio:4/3;background:#101827;border-radius:12px;object-fit:cover}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}
+button,.filelabel{border:0;border-radius:12px;padding:12px 15px;font-weight:650;font-size:14px;background:#1d4ed8;color:white}
+button.secondary,.filelabel{background:#e8eefc;color:#1e3a8a}button:disabled{opacity:.45}
+.status{font-size:12px;color:#667085;margin-top:9px;min-height:18px}
+textarea{width:100%;min-height:85px;border:1px solid #d7deea;border-radius:12px;padding:12px;font:18px/1.5 system-ui}
+.word{border:1px solid #e3e8f2;border-radius:14px;padding:13px;margin-top:10px}
+.kn{font-size:25px;font-weight:700}.roman{font-size:18px;color:#1d4ed8;font-weight:650;margin-top:4px}
+.hindi{font-size:18px;color:#087443;margin-top:3px}.meaning{font-size:14px;color:#344054;margin-top:7px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid #edf0f5}th{color:#667085;font-size:12px}
+.note{font-size:12px;color:#667085;line-height:1.5}.pill{display:inline-block;background:#eff6ff;color:#1d4ed8;border-radius:20px;padding:5px 9px;font-size:11px;font-weight:700}
+footer{font-size:11px;color:#667085;text-align:center;padding:4px 15px 24px}
+</style>
+</head>
+<body>
+<header><h1>ಕನ್ನಡ · Kannada Vision Translator</h1><p>Scan Kannada text and study each letter, its English pronunciation, Hindi sound, assembled word, and meaning.</p></header>
+<main>
+<section class="card">
+<h2>1. Scan with your camera</h2>
+<video id="video" class="camera" autoplay playsinline muted></video>
+<div class="actions">
+<button id="start">Open camera</button><button id="capture" disabled>Capture & read</button><button id="stop" class="secondary" disabled>Stop</button>
+<label class="filelabel" for="imageFile">Choose photo</label><input id="imageFile" type="file" accept="image/*" capture="environment" hidden>
+</div>
+<div id="status" class="status">Allow camera access, or choose a photo of a workbook page.</div>
+<canvas id="canvas" hidden></canvas>
+</section>
+<section class="card">
+<h2>2. Recognized Kannada text</h2>
+<textarea id="source" placeholder="Captured Kannada text appears here. You can also type or correct it…"></textarea>
+<div class="actions"><button id="analyze">Convert words & letters</button><button id="clear" class="secondary">Clear</button></div>
+<div class="note" style="margin-top:9px">OCR is performed in your browser using the Kannada Tesseract language model. Recognition quality depends on focus, lighting, font size, and page angle.</div>
+</section>
+<section class="card">
+<h2>3. Word-by-word learning</h2>
+<div id="results"><p class="note">Your converted words will appear here. Check OCR output before studying, especially similar-looking letters and joined consonants.</p></div>
+</section>
+<section class="card">
+<h2>Sound guide</h2>
+<table><thead><tr><th>Kannada</th><th>English sound</th><th>Hindi sound</th></tr></thead><tbody>
+<tr><td>ತ</td><td>Ta</td><td>त</td></tr><tr><td>ಥ</td><td>Tha</td><td>थ</td></tr><tr><td>ದ</td><td>Da</td><td>द</td></tr><tr><td>ಧ</td><td>Dha</td><td>ध</td></tr><tr><td>ಟ</td><td>Ṭa (Tta)</td><td>ट</td></tr><tr><td>ಠ</td><td>Ṭha (Ttha)</td><td>ठ</td></tr><tr><td>ಡ</td><td>Ḍa (Dda)</td><td>ड</td></tr><tr><td>ಢ</td><td>Ḍha (Ddha)</td><td>ढ</td></tr><tr><td>ನ</td><td>Na</td><td>न</td></tr><tr><td>ಣ</td><td>Ṇa (Nna)</td><td>ण</td></tr>
+</tbody></table>
+<p class="note">The Hindi column is a sound approximation in Devanagari, not a Hindi translation. Kannada vowel signs attach to consonants; the converter treats visible akshara clusters as units where possible.</p>
+</section>
+</main>
+<footer>Prototype for iPhone Safari · Camera access requires HTTPS or localhost. Online AI translation and contextual meanings need a secure backend connection.</footer>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let stream=null,worker=null;
+const sounds={
+'ಅ':['a','अ'],'ಆ':['aa','आ'],'ಇ':['i','इ'],'ಈ':['ii','ई'],'ಉ':['u','उ'],'ಊ':['uu','ऊ'],'ಋ':['ṛ','ऋ'],'ಎ':['e','ए'],'ಏ':['ee','ए'],'ಐ':['ai','ऐ'],'ಒ':['o','ओ'],'ಓ':['oo','ओ'],'ಔ':['au','औ'],
+'ಕ':['Ka','क'],'ಖ':['Kha','ख'],'ಗ':['Ga','ग'],'ಘ':['Gha','घ'],'ಙ':['Nga','ङ'],
+'ಚ':['Cha','च'],'ಛ':['Chha','छ'],'ಜ':['Ja','ज'],'ಝ':['Jha','झ'],'ಞ':['Nya','ञ'],
+'ಟ':['Ṭa','ट'],'ಠ':['Ṭha','ठ'],'ಡ':['Ḍa','ड'],'ಢ':['Ḍha','ढ'],'ಣ':['Ṇa','ण'],
+'ತ':['Ta','त'],'ಥ':['Tha','थ'],'ದ':['Da','द'],'ಧ':['Dha','ध'],'ನ':['Na','न'],
+'ಪ':['Pa','प'],'ಫ':['Pha','फ'],'ಬ':['Ba','ब'],'ಭ':['Bha','भ'],'ಮ':['Ma','म'],
+'ಯ':['Ya','य'],'ರ':['Ra','र'],'ಲ':['La','ल'],'ವ':['Va','व'],'ಶ':['Sha','श'],'ಷ':['Ṣha','ष'],'ಸ':['Sa','स'],'ಹ':['Ha','ह'],'ಳ':['Ḷa','ळ'],'ಕ್ಷ':['Kṣa','क्ष'],'ಜ್ಞ':['Jnya','ज्ञ']
+};
+const vowelSigns={'ಾ':['aa','ा'],'ಿ':['i','ि'],'ೀ':['ii','ी'],'ು':['u','ु'],'ೂ':['uu','ू'],'ೃ':['ṛ','ृ'],'ೆ':['e','े'],'ೇ':['ee','े'],'ೈ':['ai','ै'],'ೊ':['o','ो'],'ೋ':['oo','ो'],'ೌ':['au','ौ'],'ಂ':['ಂ','ं'],'ಃ':['ḥ','ः']};
+const meanings={
+'ಚಮಚ':['चम्मच','Spoon'],'ಛತ್ರಿ':['छाता','Umbrella'],'ಜನ':['लोग','People'],'ಜಲಪಾತ':['झरना','Waterfall'],'ಟಗರು':['मेंढा','Ram / male sheep'],'ಮುದ್ರೆ':['मुहर','Seal / stamp'],'ಡಮರು':['डमरू','Damaru drum'],'ಡೊಳ್ಳು':['ढोल','Dollu drum'],'ಹಣ':['पैसा','Money'],'ತಬಲಾ':['तबला','Tabla'],'ರಥ':['रथ','Chariot'],'ದಸರಾ':['दशहरा','Dasara festival'],'ದುಡ್ಡು':['पैसा','Money'],'ಕಣ್ಣು':['आँख','Eye'],'ಹಣ್ಣು':['फल','Fruit'],'ಗಾಳಿಪಟ':['पतंग','Kite'],'ಕೊಕ್ಕರೆ':['बगुला','Crane'],'ಸೈನಿಕ':['सैनिक','Soldier'],'ಮರ':['पेड़','Tree']
+};
+function splitAkshara(word){
+ const cps=Array.from(word.normalize('NFC'));let out=[];
+ for(let i=0;i<cps.length;i++){
+   let c=cps[i]; if(!/[\u0C80-\u0CFF]/.test(c))continue;
+   if(c==='\u0CCD'){if(out.length)out[out.length-1]+=c;continue;}
+   if(c==='\u0C4D'){if(out.length)out[out.length-1]+=c;continue;}
+   if(c==='\u0CA4' && cps[i+1]==='\u0CCD' && cps[i+2]==='\u0CB0'){out.push(c+cps[i+1]+cps[i+2]);i+=2;continue;}
+   if(c.charCodeAt(0)>=0x0CBE && c.charCodeAt(0)<=0x0CCD){if(out.length)out[out.length-1]+=c;continue;}
+   out.push(c);
+ }
+ return out;
+}
+function translit(cluster){
+ if(sounds[cluster])return sounds[cluster];
+ let chars=Array.from(cluster),base=chars[0],r=sounds[base];if(!r)return [cluster,'?'];
+ let en=r[0],hi=r[1];
+ for(const ch of chars.slice(1)){if(vowelSigns[ch]){let v=vowelSigns[ch];en=en.replace(/a$/,'')+v[0];hi=hi.replace(/्?$/,'')+v[1];}else if(ch==='\u0CCD'){en=en.replace(/a$/,'');hi=hi.replace(/$/,'्');}}
+ return [en,hi];
+}
+function render(){
+ const text=$('source').value.trim();const words=text.split(/[\s,;।.!?]+/u).filter(w=>/[\u0C80-\u0CFF]/.test(w));
+ $('results').innerHTML='';
+ if(!words.length){$('results').innerHTML='<p class="note">No Kannada words detected. Check the text or type a Kannada word above.</p>';return;}
+ words.forEach(word=>{
+   const ak=splitAkshara(word),parts=ak.map(translit),roman=parts.map(x=>x[0]).join('-'),hindi=parts.map(x=>x[1]).join(' + '),m=meanings[word];
+   const div=document.createElement('div');div.className='word';
+   const title=document.createElement('div');title.className='kn';title.textContent=word;div.append(title);
+   const r=document.createElement('div');r.className='roman';r.textContent='English sound: '+roman;div.append(r);
+   const h=document.createElement('div');h.className='hindi';h.textContent='Hindi sound: '+hindi;div.append(h);
+   const assembly=document.createElement('div');assembly.className='meaning';assembly.textContent='Letter assembly: '+ak.join(' + ');div.append(assembly);
+   const table=document.createElement('table');table.innerHTML='<thead><tr><th>Kannada unit</th><th>English sound</th><th>Hindi sound</th></tr></thead>';
+   const tb=document.createElement('tbody');ak.forEach((a,i)=>{const tr=document.createElement('tr');[a,parts[i][0],parts[i][1]].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});tb.append(tr)});table.append(tb);div.append(table);
+   const meaning=document.createElement('div');meaning.className='meaning';meaning.innerHTML=m?'<b>Hindi meaning:</b> '+m[0]+'<br><b>English meaning:</b> '+m[1]:'<b>Meaning:</b> Not in the built-in sample dictionary. Context-aware online translation is not connected yet.';div.append(meaning);
+   const speak=document.createElement('button');speak.className='secondary';speak.style.marginTop='10px';speak.textContent='🔊 Hear Kannada';speak.onclick=()=>{if('speechSynthesis'in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(word));}};div.append(speak);
+   $('results').append(div);
+ });
+}
+$('analyze').onclick=render;$('clear').onclick=()=>{$('source').value='';$('results').innerHTML='';};
+$('start').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('video').srcObject=stream;$('capture').disabled=false;$('stop').disabled=false;$('status').textContent='Camera ready. Hold the page steady and tap Capture & read.';}catch(e){$('status').textContent='Camera could not open: '+e.message+'. Use Choose photo instead.';}};
+$('stop').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').srcObject=null;$('capture').disabled=true;$('stop').disabled=true;};
+async function recognize(blob){
+ $('status').textContent='Loading Kannada OCR model and reading the image…';
+ try{if(!worker)worker=await Tesseract.createWorker('kan');const result=await worker.recognize(blob);$('source').value=result.data.text;$('status').textContent='OCR finished. Please check the detected Kannada letters, then convert.';render();}
+ catch(e){$('status').textContent='OCR failed: '+e.message;}
+}
+$('capture').onclick=()=>{const v=$('video'),c=$('canvas');if(!v.videoWidth){$('status').textContent='Camera is not ready yet.';return;}c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(recognize,'image/jpeg',.92);};
+$('imageFile').onchange=e=>{const f=e.target.files[0];if(f)recognize(f);};
+</script>
+</body></html>
