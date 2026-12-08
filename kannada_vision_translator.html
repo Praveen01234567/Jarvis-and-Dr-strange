@@ -21,7 +21,7 @@ textarea{width:100%;min-height:85px;border:1px solid #d7deea;border-radius:12px;
 .kn{font-size:25px;font-weight:700}.roman{font-size:18px;color:#1d4ed8;font-weight:650;margin-top:4px}
 .hindi{font-size:18px;color:#087443;margin-top:3px}.meaning{font-size:14px;color:#344054;margin-top:7px}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid #edf0f5}th{color:#667085;font-size:12px}
-.note{font-size:12px;color:#667085;line-height:1.5}.pill{display:inline-block;background:#eff6ff;color:#1d4ed8;border-radius:20px;padding:5px 9px;font-size:11px;font-weight:700}
+.note{font-size:12px;color:#667085;line-height:1.5}.word-reading{background:#f5f8ff;border-radius:10px;padding:10px;margin:9px 0}.unit-cell{font-size:20px;font-weight:700}.unit-audio{padding:7px 9px;font-size:12px}.pill{display:inline-block;background:#eff6ff;color:#1d4ed8;border-radius:20px;padding:5px 9px;font-size:11px;font-weight:700}
 footer{font-size:11px;color:#667085;text-align:center;padding:4px 15px 24px}
 </style>
 </head>
@@ -93,21 +93,41 @@ function translit(cluster){
  for(const ch of chars.slice(1)){if(vowelSigns[ch]){let v=vowelSigns[ch];en=en.replace(/a$/,'')+v[0];hi=hi.replace(/्?$/,'')+v[1];}else if(ch==='\u0CCD'){en=en.replace(/a$/,'');hi=hi.replace(/$/,'्');}}
  return [en,hi];
 }
+function speakKannada(text){
+ if(!('speechSynthesis' in window)){ $('status').textContent='Audio playback is not supported in this browser.'; return; }
+ speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang='kn-IN';
+ const voices=speechSynthesis.getVoices();
+ const knVoice=voices.find(v=>/^kn([_-]|$)/i.test(v.lang));
+ if(knVoice) utterance.voice=knVoice;
+ utterance.rate=0.78;
+ utterance.onerror=()=>{$('status').textContent='A Kannada voice is not available on this device. Check iPhone Settings > Accessibility > Spoken Content > Voices.';};
+ speechSynthesis.speak(utterance);
+}
 function render(){
  const text=$('source').value.trim();const words=text.split(/[\s,;।.!?]+/u).filter(w=>/[\u0C80-\u0CFF]/.test(w));
  $('results').innerHTML='';
  if(!words.length){$('results').innerHTML='<p class="note">No Kannada words detected. Check the text or type a Kannada word above.</p>';return;}
  words.forEach(word=>{
-   const ak=splitAkshara(word),parts=ak.map(translit),roman=parts.map(x=>x[0]).join('-'),hindi=parts.map(x=>x[1]).join(' + '),m=meanings[word];
+   const ak=splitAkshara(word),parts=ak.map(translit),roman=parts.map(x=>x[0]).join(''),hindi=parts.map(x=>x[1]).join(' + '),m=meanings[word];
    const div=document.createElement('div');div.className='word';
-   const title=document.createElement('div');title.className='kn';title.textContent=word;div.append(title);
-   const r=document.createElement('div');r.className='roman';r.textContent='English sound: '+roman;div.append(r);
-   const h=document.createElement('div');h.className='hindi';h.textContent='Hindi sound: '+hindi;div.append(h);
-   const assembly=document.createElement('div');assembly.className='meaning';assembly.textContent='Letter assembly: '+ak.join(' + ');div.append(assembly);
-   const table=document.createElement('table');table.innerHTML='<thead><tr><th>Kannada unit</th><th>English sound</th><th>Hindi sound</th></tr></thead>';
-   const tb=document.createElement('tbody');ak.forEach((a,i)=>{const tr=document.createElement('tr');[a,parts[i][0],parts[i][1]].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});tb.append(tr)});table.append(tb);div.append(table);
-   const meaning=document.createElement('div');meaning.className='meaning';meaning.innerHTML=m?'<b>Hindi meaning:</b> '+m[0]+'<br><b>English meaning:</b> '+m[1]:'<b>Meaning:</b> Not in the built-in sample dictionary. Context-aware online translation is not connected yet.';div.append(meaning);
-   const speak=document.createElement('button');speak.className='secondary';speak.style.marginTop='10px';speak.textContent='🔊 Hear Kannada';speak.onclick=()=>{if('speechSynthesis'in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(word));}};div.append(speak);
+   const title=document.createElement('div');title.className='kn';title.textContent='Kannada word: '+word;div.append(title);
+   const reading=document.createElement('div');reading.className='word-reading';
+   const romanLine=document.createElement('div');romanLine.className='roman';romanLine.textContent='Read it in English letters: '+roman;reading.append(romanLine);
+   const hindiLine=document.createElement('div');hindiLine.className='hindi';hindiLine.textContent='Hindi-script sound: '+hindi;reading.append(hindiLine);
+   const wholeAudio=document.createElement('button');wholeAudio.className='secondary';wholeAudio.textContent='🔊 Hear full Kannada word';wholeAudio.onclick=()=>speakKannada(word);reading.append(wholeAudio);div.append(reading);
+   const heading=document.createElement('div');heading.className='meaning';heading.innerHTML='<b>Letter-by-letter reading (start here):</b>';div.append(heading);
+   const table=document.createElement('table');table.innerHTML='<thead><tr><th>Kannada letter / unit</th><th>Read in English</th><th>Hindi sound</th><th>Audio</th></tr></thead>';
+   const tb=document.createElement('tbody');
+   ak.forEach((a,i)=>{
+     const tr=document.createElement('tr');
+     [a,parts[i][0],parts[i][1]].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===0)td.className='unit-cell';tr.append(td)});
+     const audioTd=document.createElement('td');const btn=document.createElement('button');btn.className='secondary unit-audio';btn.textContent='🔊';btn.setAttribute('aria-label','Hear Kannada unit '+a);btn.onclick=()=>speakKannada(a);audioTd.append(btn);tr.append(audioTd);tb.append(tr);
+   });
+   table.append(tb);div.append(table);
+   const assembly=document.createElement('div');assembly.className='meaning';assembly.textContent='Kannada units in order: '+ak.join(' + ');div.append(assembly);
+   const meaning=document.createElement('div');meaning.className='meaning';meaning.innerHTML=m?'<b>Hindi meaning:</b> '+m[0]+'<br><b>English meaning:</b> '+m[1]:'<b>Meaning:</b> Not in the built-in sample dictionary. Context-aware translation is not connected yet.';div.append(meaning);
    $('results').append(div);
  });
 }
